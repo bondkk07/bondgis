@@ -3318,7 +3318,7 @@ async function calcularErosividade(){
   try{
     const r = await apiPost('/api/erosividade', body, 180000);
     _eroResultado = r; renderErosividade(r); $('btn-ero-csv').disabled = false;
-    logTo('log-ero', `✔ R = ${_fmtR(r.R)} ${r.unidade_R} · ${r.classe} · confiança ${r.confianca}.`);
+    logTo('log-ero', `✔ R = ${_fmtR(r.R)} ${r.unidade_R} · ${r.classe} · precisão de dados ${r.confianca}.`);
   } catch(e){ logTo('log-ero', `✖ ${e.message}`); }
   finally { prog.style.display = 'none'; terminarCarga(tok); }
 }
@@ -3398,7 +3398,29 @@ function renderErosividade(r){
       <b style="color:var(--text)">Por que não o EI30?</b> O cálculo de referência do fator R, o EI30 (Wischmeier &amp; Smith, 1978), exige pluviógrafo, aparelho que registra a chuva ao longo do tempo e permite medir sua intensidade. Esses aparelhos são escassos no Brasil: há 13.444 estações pluviométricas em operação, mas apenas 915 com pluviógrafo, concentradas no Sudeste, no Sul e no litoral do Nordeste. Em Rondônia são 135 estações pluviométricas e apenas 3 com pluviógrafo (ANA, inventário de estações do SNIRH, consulta em 05/11/2026). Por isso, análises de erosividade de alta precisão raramente são possíveis em escala de propriedade, e o módulo estima o fator R pelo coeficiente de chuva de Fournier, a partir da chuva mensal, alternativa consagrada para locais sem pluviógrafo.
     </div></div>`;
 
-  const motivos = (r.motivos_confianca||[]).map(m=>`<li>${esc(m)}</li>`).join('');
+  // Chave "por que esta precisão de dados?" — os ✔/✖ seguem as MESMAS condições
+  // de rebaixamento de _confianca() em backend/erosividade/propriedade.py (só texto/UI;
+  // o nível continua vindo do backend em r.confianca).
+  const critSatelite = /CHIRPS/.test(meto.fonte_chuva || '');
+  const spread = r.spread_sensibilidade;
+  const critDiverg = spread != null && spread > 0.25;
+  const nAnos = r.n_anos || 0;
+  const critSerie = nAnos > 0 && nAnos < 20;
+  const faixaSens = r.faixa_sensibilidade
+    ? `as equações variam de ${_fmtR(r.faixa_sensibilidade[0])} a ${_fmtR(r.faixa_sensibilidade[1])}, divergência de ${spread!=null?Math.round(spread*100):'—'}%`
+    : 'divergência entre as equações não disponível';
+  const critLinha = (aplica, texto, detalhe) =>
+    `<li style="margin:3px 0;${aplica?'color:var(--text)':'color:var(--text-tertiary)'}"><span style="display:inline-block;width:1.2em;font-weight:700">${aplica?'✔':'✖'}</span>${texto}${detalhe?` <span style="color:var(--text-tertiary)">(${detalhe})</span>`:''}</li>`;
+  const precisaoExpl = `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:.78em;color:var(--text-tertiary)">por que esta precisão de dados?</summary>
+      <div style="margin:4px 0 0;font-size:.8em;color:var(--text-secondary);line-height:1.45">
+        <div>A precisão de dados indica o quanto este valor pode se afastar da erosividade real do local. Ela começa no nível alto e é rebaixada a cada critério abaixo que se aplica a este imóvel:</div>
+        <ul style="list-style:none;padding-left:0;margin:6px 0">
+          ${critLinha(critSatelite, 'Chuva estimada por satélite (CHIRPS), e não medida em estação no local.')}
+          ${critLinha(critDiverg, 'Divergência acima de 25% entre as equações regionais da aba Sensibilidade.', faixaSens)}
+          ${critLinha(critSerie, 'Série com menos de 20 anos de dados.', nAnos ? `série de ${nAnos} anos` : 'sem série ano a ano')}
+        </ul>
+        <div>Use o valor como uma primeira estimativa. Para projetos, confirme com chuva medida na região.</div>
+      </div></details>`;
   const classeLinhas = FAIXAS_CLASSE.map(([c,f])=>{const at=c===r.classe;
     return `<tr style="${at?'font-weight:700;color:var(--text)':''}"><td style="padding:1px 6px 1px 0"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${COR_CLASSE[c]};margin-right:5px"></span>${c.charAt(0).toUpperCase()+c.slice(1)}${at?' ◀':''}</td><td style="text-align:right">${f}</td></tr>`;}).join('');
   const classeExpl = `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:.78em;color:var(--text-tertiary)">o que significa esta classe?</summary>
@@ -3418,11 +3440,11 @@ function renderErosividade(r){
       ${TEXTO_CLASSE[r.classe]?`<div style="margin-top:4px;font-size:.9em;color:var(--text-secondary);line-height:1.45">${TEXTO_CLASSE[r.classe]}</div>`:''}
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
         <span style="padding:3px 10px;border-radius:20px;font-size:.78em;font-weight:700;color:#1a1a1a;background:${classeCor}">Erosividade: ${esc(r.classe)}</span>
-        <span style="padding:3px 10px;border-radius:20px;font-size:.78em;font-weight:700;color:#fff;background:${confCor}">Confiança: ${esc(r.confianca)}</span>
+        <span style="padding:3px 10px;border-radius:20px;font-size:.78em;font-weight:700;color:#fff;background:${confCor};white-space:nowrap">Precisão de dados: ${esc(r.confianca)}</span>
       </div>
       ${textoConf?`<div class="hint" style="margin-top:6px">${esc(textoConf)}</div>`:''}
       ${classeExpl}
-      ${motivos?`<details style="margin-top:6px"><summary style="cursor:pointer;font-size:.78em;color:var(--text-tertiary)">por que esta confiança?</summary><ul style="margin:4px 0 0;padding-left:18px;font-size:.8em;color:var(--text-secondary)">${motivos}</ul></details>`:''}
+      ${precisaoExpl}
       <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle)">
         <div class="hint" style="margin-bottom:2px">Fator R — índice técnico de erosividade (quanto maior, mais a chuva favorece a erosão)</div>
         <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
@@ -3459,8 +3481,8 @@ function exportarErosividadeCSV(){
   let csv = 'BondGIS — Erosividade da chuva (Fator R)'+nl;
   csv += `Resumo;${HEADLINE_CLASSE[r.classe]||''}`+nl;
   csv += `Classe de erosividade (Carvalho, 2008);${r.classe}`+nl;
-  csv += `Confiança do resultado;${r.confianca}`+nl;
-  if((r.motivos_confianca||[]).length) csv += `Motivos da confiança;${r.motivos_confianca.map(m=>m.replace(/;/g,',')).join(' | ')}`+nl;
+  csv += `Precisão de dados do resultado;${r.confianca}`+nl;
+  if((r.motivos_confianca||[]).length) csv += `Motivos da precisão de dados;${r.motivos_confianca.map(m=>m.replace(/;/g,',')).join(' | ')}`+nl;
   csv += `Fator R (${r.unidade_R});${d(r.R)}`+nl;
   csv += `Fator R — pode variar de;${d(r.faixa_sensibilidade[0])} a ${d(r.faixa_sensibilidade[1])} (conforme a equação)`+nl;
   csv += `Forma de cálculo;${metodoPlano}`+nl;
