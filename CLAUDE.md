@@ -2,8 +2,8 @@
 
 Plataforma web de análise ambiental de imóveis rurais (CAR), voltada a bancos de
 crédito agro, consultorias e técnicos. É uma ferramenta de **triagem e
-priorização**, não laudo. Desenvolvedores: Gabriel Bond (`bondkk07`) e
-Juninho Bonfante (`juninhobonfante6-spec`). Toda a interface é em **português
+priorização**, não laudo. Desenvolvedores (GitHub): `bondkk07` e
+`juninhobonfante6-spec`. Toda a interface é em **português
 do Brasil**, em linguagem simples para quem não é especialista.
 
 ## Arquitetura (duas partes que precisam ficar compatíveis)
@@ -89,7 +89,7 @@ python -m venv .venv; .venv\Scripts\pip install -r requirements.txt
 ## Em andamento
 
 - **Módulo "Perda de solo (EUPS)"** (A = R·K·LS·C·P), com visualizador 3D e relatórios
-  técnicos para Erosividade e Perda de solo. Plano aprovado parcialmente; pendências:
+  técnicos para Erosividade e Perda de solo. Plano entregue, aguardando OK; pendências:
   credenciais do Hidro-WebService da ANA (o serviço antigo `telemetriaws1` devolve a lista
   de estações, mas a série de chuva dá erro 500; o novo exige login), GEM-15 agora ou
   depois, limite de tamanho do imóvel. Earth Engine já lê ANADEM
